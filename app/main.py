@@ -1,20 +1,28 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Query
-from app.api import users, posts, follows, likes
+from app.api import users, posts, follows, likes, moderation
 from app.db.database import init_db
 from app.adapters.encoder import SemanticEncoder
 from app.repositories.post_repository import PostRepository
 from app.services.search_service import SearchService
 from app.services.post_service import PostService
 from app.services.model_scorer import load_model
+from app.services.moderation import configured_filter, LLMClient
 
 search_service = None
 post_service = PostService()
+spam_filter = None
+classifier_filter = None
+llm_client = None
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    global spam_filter, classifier_filter, llm_client
     init_db()
+    spam_filter = configured_filter()
+    classifier_filter = None
+    llm_client = LLMClient()
 
     # Load the learned model once at startup
     model_loaded = load_model()
@@ -93,3 +101,4 @@ app.include_router(users.router)
 app.include_router(posts.router)
 app.include_router(follows.router)
 app.include_router(likes.router)
+app.include_router(moderation.router)

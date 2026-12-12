@@ -24,6 +24,21 @@ python scripts/seed_db.py
 pytest
 ```
 
+## Local moderation (Week 9)
+
+The API uses a local OpenAI-compatible chat-completions server for `POST /funnyfy` and, when selected, the LLM spam filter. No hosted API is used. Configure it with environment variables:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `LLM_URL` | `http://localhost:1234/v1/chat/completions` | Full local chat-completions URL |
+| `LLM_MODEL` | `google/gemma-4-e2b` | Model identifier sent to the server |
+| `LLM_TIMEOUT_SECONDS` | `30` | Request timeout |
+| `SPAM_FILTER` | `classifier` | `classifier`, `llm`, or `off` |
+
+The specialist filter loads `mshenoda/roberta-spam` on first use; install its optional dependencies with `pip install '.[moderation]'`. Model files stay in the local Hugging Face cache and are not committed. Seeded and migrated posts default to `unchecked`.
+
+Start LM Studio or Ollama locally, set `LLM_URL` and `LLM_MODEL` for its compatible endpoint/model, then run `uvicorn app.main:app --reload`. `POST /funnyfy` returns a suggestion only; it never creates or edits a post. See [docs/moderation.md](docs/moderation.md) and [docs/api-contract.md](docs/api-contract.md).
+
 ## Milestones (see masterplan.md for full details)
 
 W1 Repo+API → W3 CRUD+DB → W4 Feed v0 → W7 Baseline+eval plan → W9 ML+pretrained feature → W11 Profile+optimize → W13 Feature freeze+E2E → W14 Red-team+Demo Day.

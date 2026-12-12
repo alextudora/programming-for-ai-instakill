@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS post (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES user(id),
     content TEXT NOT NULL,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    spam_status TEXT NOT NULL DEFAULT 'unchecked' CHECK (spam_status IN ('ok', 'spam', 'unchecked'))
 );
     
 CREATE TABLE IF NOT EXISTS follow (
@@ -44,6 +45,9 @@ def get_connection(db_path: str | Path | None = None) -> sqlite3.Connection:
 def init_db() -> None:
     with get_connection() as conn:
         conn.executescript(SCHEMA)
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(post)")}
+        if "spam_status" not in columns:
+            conn.execute("ALTER TABLE post ADD COLUMN spam_status TEXT NOT NULL DEFAULT 'unchecked'")
 
 
 if __name__ == "__main__":

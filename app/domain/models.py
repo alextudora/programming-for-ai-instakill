@@ -15,6 +15,7 @@ class Post(BaseModel):
     user_id: int
     content: str
     created_at: datetime | None = None
+    spam_status: str = "unchecked"
 
 
 class Follow(BaseModel):

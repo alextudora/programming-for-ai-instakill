@@ -125,3 +125,17 @@ Retrieves a customized feed of posts for a given user based on the selected stra
 - **422 Unprocessable Entity:**
   - If limit is out of the allowed 1-50 range.
   - If an unknown strategy is provided.
+
+# Week 9 moderation APIs
+
+## `POST /funnyfy`
+
+Request: `{"text":"<1..500 characters>"}`. Returns `{"original":"...","rewritten":"...","style":"pun|sarcasm|absurd","model":"..."}`. The local model must call the schema generated for `propose_rewrite`; the returned suggestion is never persisted. Invalid input returns `422`, an unavailable or timed out local server returns `503`, and a missing/invalid tool call after one retry returns `502`.
+
+## Posts and spam status
+
+`POST /posts` accepts `{"user_id":1,"content":"..."}` and returns the post with `spam_status`, one of `ok`, `spam`, or `unchecked`. Moderation never rejects or hides a post. `PATCH /posts/{id}?content=...` rechecks changed content and returns the new status. A filter error results in `unchecked`. Seeded and migrated posts default to `unchecked`. Feed and search ranking do not use this field.
+
+## `POST /moderation/check`
+
+Request is `{"text":"<1..500 characters>"}`. Runs both the specialist and LLM filters without saving. Each result contains `verdict` (the structured verdict or `null`) and `latency_ms`; LLM verdicts include `is_spam`, `category`, and `reason`. A failed filter returns a null verdict without suppressing the other result.
