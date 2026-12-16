@@ -149,3 +149,25 @@ def measure_check(spam_filter: SpamFilter | None, text: str) -> dict:
                 "latency_ms": round((time.perf_counter() - start) * 1000, 2)}
     except Exception:
         return {"verdict": None, "latency_ms": round((time.perf_counter() - start) * 1000, 2)}
+
+
+def rewrite_post(text: str, llm: LLMClient) -> dict:
+    """Rewrite one post and return the shared REST/MCP response shape."""
+    suggestion = llm.rewrite(text)
+    return {
+        "original": text,
+        "rewritten": suggestion.rewritten_text,
+        "style": suggestion.style,
+        "model": getattr(llm, "model", "injected"),
+    }
+
+
+def check_spam(text: str, classifier_filter: SpamFilter | None,
+               llm_client: SpamFilter | None) -> dict:
+    """Run the configured classifier and LLM checks without persisting input."""
+    classifier = classifier_filter or ClassifierFilter()
+    llm = llm_client or LLMClient()
+    return {
+        "classifier": measure_check(classifier, text),
+        "llm": measure_check(llm, text),
+    }

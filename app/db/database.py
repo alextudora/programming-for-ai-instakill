@@ -1,8 +1,11 @@
 """SQLite bootstrap for InstaKill. Uses the stdlib sqlite3 module (see R11)."""
 import sqlite3
+import shutil
 from pathlib import Path
 
-DB_PATH = Path(__file__).resolve().parent.parent.parent / "instakill.db"
+PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+SOURCE_DB_PATH = PROJECT_ROOT / "instakill.db"
+DB_PATH = PROJECT_ROOT / "instakill-mcp-demo.db"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS user (
@@ -43,6 +46,10 @@ def get_connection(db_path: str | Path | None = None) -> sqlite3.Connection:
 
 
 def init_db() -> None:
+    # Keep the original local database untouched when exposing the demo server.
+    if not DB_PATH.exists() and SOURCE_DB_PATH.exists():
+        shutil.copy2(SOURCE_DB_PATH, DB_PATH)
+
     with get_connection() as conn:
         conn.executescript(SCHEMA)
         columns = {row["name"] for row in conn.execute("PRAGMA table_info(post)")}

@@ -10,7 +10,7 @@ from app.services.model_scorer import get_model, predict
 class PostService:
     """
     Application service that coordinates business logic for Posts.
-    Currently, it handles the boundary logic without directly persisting to SQLite or handling HTTP.
+    Handles post validation and persistence without depending on HTTP routes.
     """
     # Tuned weights discovered in Lab 4 for the ranking algorithm
     FEED_WEIGHTS = {
@@ -18,7 +18,8 @@ class PostService:
         "affinity": 1.1,
         "popularity": 2.5
     }
-    def create_post(self, user_id: int, content: str) -> Post:
+    def create_post(self, user_id: int, content: str, spam_filter=None,
+                    db_path: str | None = None) -> Post:
         """
         Public operation to create a new post.
         Validates business rules and returns a populated domain model.
@@ -33,17 +34,29 @@ class PostService:
         if user_id <= 0:
             raise ValueError("Invalid user ID.")
 
-        # Instantiate the domain model (id is None initially, as DB assignment is simulated/future)
-        new_post = Post(
-            user_id=user_id,
-            content=content.strip(),
-            created_at=datetime.now(timezone.utc)
-        )
+        from app.db.database import get_connection
 
-        # In future weeks, a call to a repository would happen here:
-        # self.post_repository.save(new_post)
+        normalized_content = content.strip()
+        spam_status = "unchecked"
+        if spam_filter is not None:
+            try:
+                spam_status = "spam" if spam_filter.check(normalized_content).is_spam else "ok"
+            except Exception:
+                # Post creation remains available if an optional filter is down.
+                spam_status = "unchecked"
 
-        return new_post
+        with get_connection(db_path) as conn:
+            user = conn.execute("SELECT id FROM user WHERE id = ?", (user_id,)).fetchone()
+            if user is None:
+                raise ValueError(f"User {user_id} not found")
+            row = conn.execute(
+                "INSERT INTO post (user_id, content, spam_status) "
+                "VALUES (?, ?, ?) RETURNING id, user_id, content, created_at, spam_status",
+                (user_id, normalized_content, spam_status),
+            ).fetchone()
+            conn.commit()
+
+        return Post(**dict(row))
 
     def get_feed(self, user_id: int, limit: int = 20, strategy: str = "for_you",
                  now: datetime | None = None, db_path: str | None = None) -> List[Dict[str, Any]]:
@@ -179,8 +192,9 @@ class PostService:
                 # Generate the scores directly through NumPy propagation
                 scores = predict(model, features)
 
-                # Sort the candidates (descending by score)
-                ranked_indices = np.argsort(-scores)
+                # Sort by score descending, then post ID ascending for deterministic ties.
+                post_ids = np.array([post.id for post in candidates])
+                ranked_indices = np.lexsort((post_ids, -scores))
 
                 results = []
                 for idx in ranked_indices[:limit]:

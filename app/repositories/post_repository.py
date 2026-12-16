@@ -1,5 +1,6 @@
 import sqlite3
 from app.domain.models import Post
+from app.db.database import DB_PATH
 
 
 class PostRepository:
@@ -8,8 +9,8 @@ class PostRepository:
     Isolates database queries from the business/search logic.
     """
 
-    def __init__(self, db_path: str = "instakill.db"):
-        self.db_path = db_path
+    def __init__(self, db_path: str | None = None):
+        self.db_path = db_path or str(DB_PATH)
 
     def get_all_posts(self) -> list[Post]:
         """
